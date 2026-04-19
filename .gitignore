@@ -1,0 +1,9 @@
+pipeline/.venv
+pipeline/cache
+pipeline/out/*.json
+dashboard/node_modules
+dashboard/.next
+dashboard/out
+__pycache__
+.env
+.DS_Store

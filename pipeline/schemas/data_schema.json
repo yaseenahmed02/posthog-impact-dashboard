@@ -1,0 +1,275 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://posthog-impact-dashboard/data.json",
+  "title": "Engineer Impact Dashboard data.json",
+  "description": "Pre-computed engineer-impact data consumed by the Next.js dashboard at build time. Locked in Phase 0 so pipeline metric modules and dashboard components can be developed against the same contract.",
+  "type": "object",
+  "required": ["meta", "engineers", "top5", "scatter", "dimensions", "methodology"],
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["repo", "window_start", "window_end", "window_days", "generated_at", "engineer_count", "identification"],
+      "additionalProperties": false,
+      "properties": {
+        "repo": { "type": "string", "const": "PostHog/posthog" },
+        "window_start": { "type": "string", "format": "date-time" },
+        "window_end": { "type": "string", "format": "date-time" },
+        "window_days": { "type": "integer", "minimum": 1 },
+        "co_change_window_days": { "type": "integer", "minimum": 1 },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "engineer_count": { "type": "integer", "minimum": 1 },
+        "identification": {
+          "type": "object",
+          "required": ["org_member_count", "heuristic_added_count", "bots_excluded"],
+          "additionalProperties": false,
+          "properties": {
+            "org_member_count": { "type": "integer", "minimum": 0 },
+            "heuristic_added_count": { "type": "integer", "minimum": 0 },
+            "bots_excluded": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "suspected_automation": {
+              "type": "object",
+              "description": "Logins explicitly excluded as suspected automation, with per-entry reasons shown on methodology page.",
+              "additionalProperties": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "engineers": {
+      "type": "array",
+      "description": "All ranked engineers, unsorted. UI sorts by composite_percentile for the top-5 strip.",
+      "items": { "$ref": "#/$defs/EngineerRecord" }
+    },
+    "top5": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "description": "The five logins with the highest composite_percentile, ordered rank 1..5.",
+      "items": { "type": "string" }
+    },
+    "scatter": {
+      "type": "array",
+      "description": "All ranked engineers as points for the leverage-vs-output scatter.",
+      "items": { "$ref": "#/$defs/ScatterPoint" }
+    },
+    "dimensions": {
+      "type": "object",
+      "description": "Metadata about each of the five dimensions. Rendered verbatim in the methodology page.",
+      "required": ["leverage", "blast", "judgment", "gravity", "review_capital"],
+      "additionalProperties": false,
+      "properties": {
+        "leverage": { "$ref": "#/$defs/DimensionMeta" },
+        "blast": { "$ref": "#/$defs/DimensionMeta" },
+        "judgment": { "$ref": "#/$defs/DimensionMeta" },
+        "gravity": { "$ref": "#/$defs/DimensionMeta" },
+        "review_capital": { "$ref": "#/$defs/DimensionMeta" }
+      }
+    },
+    "methodology": {
+      "type": "object",
+      "required": ["summary", "whats_missing", "v2_signals", "glossary"],
+      "additionalProperties": false,
+      "properties": {
+        "summary": { "type": "string" },
+        "glossary": {
+          "type": "object",
+          "description": "Definitions for hoverable labels on the main page (thesis phrases, quadrants). Keeps the UI tooltip text and methodology page in sync.",
+          "required": ["quadrants", "theses"],
+          "additionalProperties": false,
+          "properties": {
+            "quadrants": {
+              "type": "object",
+              "required": ["quiet_multiplier", "force_multiplier", "heads_down_shipper", "noise"],
+              "additionalProperties": false,
+              "properties": {
+                "quiet_multiplier": { "type": "string" },
+                "force_multiplier": { "type": "string" },
+                "heads_down_shipper": { "type": "string" },
+                "noise": { "type": "string" }
+              }
+            },
+            "theses": {
+              "type": "object",
+              "description": "Map from thesis phrase (as rendered on the card) to its definition.",
+              "additionalProperties": { "type": "string" }
+            }
+          }
+        },
+        "whats_missing": {
+          "type": "array",
+          "description": "The 'what we can't see from public data' subsection bullets.",
+          "items": {
+            "type": "object",
+            "required": ["title", "body"],
+            "additionalProperties": false,
+            "properties": {
+              "title": { "type": "string" },
+              "body": { "type": "string" }
+            }
+          }
+        },
+        "v2_signals": {
+          "type": "array",
+          "description": "Signals deferred to v2, with one-line reasons.",
+          "items": {
+            "type": "object",
+            "required": ["name", "reason"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "reason": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "DimensionName": {
+      "type": "string",
+      "enum": ["leverage", "blast", "judgment", "gravity", "review_capital"]
+    },
+    "Confidence": {
+      "type": "string",
+      "enum": ["high", "limited", "insufficient"]
+    },
+    "DimensionScore": {
+      "type": "object",
+      "required": ["raw_score", "percentile", "confidence", "confidence_reason", "signals"],
+      "additionalProperties": false,
+      "properties": {
+        "raw_score": { "type": "number" },
+        "percentile": { "type": "number", "minimum": 0, "maximum": 100 },
+        "confidence": { "$ref": "#/$defs/Confidence" },
+        "confidence_reason": {
+          "type": "string",
+          "description": "Shown in the confidence-dot hover. Example: 'limited data: only 3 merged PRs in window'."
+        },
+        "signals": {
+          "type": "object",
+          "description": "Stable-keyed sub-signals substituted into the hover-card formula.",
+          "additionalProperties": { "type": "number" }
+        },
+        "exemplars": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/Exemplar" }
+        }
+      }
+    },
+    "Exemplar": {
+      "type": "object",
+      "required": ["kind", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string" },
+        "label": { "type": "string" },
+        "url": { "type": ["string", "null"] },
+        "numbers": {
+          "type": "object",
+          "additionalProperties": { "type": "number" }
+        }
+      }
+    },
+    "EngineerRecord": {
+      "type": "object",
+      "required": ["login", "avatar_url", "composite_percentile", "thesis", "scores", "output_volume", "totals", "identification_source"],
+      "additionalProperties": false,
+      "properties": {
+        "login": { "type": "string" },
+        "avatar_url": { "type": "string" },
+        "profile_url": { "type": "string" },
+        "composite_percentile": { "type": "number", "minimum": 0, "maximum": 100 },
+        "composite_confidence_note": {
+          "type": ["string", "null"],
+          "description": "Rendered under the big composite number if any dimension is not high-confidence. Example: 'based on 3 of 5 high-confidence dimensions'. null when all 5 dimensions are high-confidence."
+        },
+        "thesis": {
+          "type": "string",
+          "description": "One-line characterization rendered on the card. Derived from the engineer's percentile profile."
+        },
+        "scores": {
+          "type": "object",
+          "required": ["leverage", "blast", "judgment", "gravity", "review_capital"],
+          "additionalProperties": false,
+          "properties": {
+            "leverage": { "$ref": "#/$defs/DimensionScore" },
+            "blast": { "$ref": "#/$defs/DimensionScore" },
+            "judgment": { "$ref": "#/$defs/DimensionScore" },
+            "gravity": { "$ref": "#/$defs/DimensionScore" },
+            "review_capital": { "$ref": "#/$defs/DimensionScore" }
+          }
+        },
+        "output_volume": {
+          "type": "number",
+          "description": "log(merged_prs * total_loc) z-score; used as X-axis of the scatter."
+        },
+        "totals": {
+          "type": "object",
+          "required": ["merged_prs", "reviews_given", "total_loc"],
+          "additionalProperties": false,
+          "properties": {
+            "merged_prs": { "type": "integer", "minimum": 0 },
+            "reviews_given": { "type": "integer", "minimum": 0 },
+            "total_loc": { "type": "integer", "minimum": 0 },
+            "directories_touched": { "type": "integer", "minimum": 0 },
+            "active_weeks": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "identification_source": {
+          "type": "string",
+          "enum": ["org_member", "activity_heuristic"]
+        },
+        "quadrant": {
+          "type": "string",
+          "enum": ["quiet_multiplier", "force_multiplier", "heads_down_shipper", "noise"]
+        }
+      }
+    },
+    "ScatterPoint": {
+      "type": "object",
+      "required": ["login", "x", "y", "quadrant"],
+      "additionalProperties": false,
+      "properties": {
+        "login": { "type": "string" },
+        "x": { "type": "number", "description": "Output volume (normalized)." },
+        "y": { "type": "number", "minimum": 0, "maximum": 100, "description": "Leverage percentile." },
+        "quadrant": {
+          "type": "string",
+          "enum": ["quiet_multiplier", "force_multiplier", "heads_down_shipper", "noise"]
+        },
+        "in_top5": { "type": "boolean" }
+      }
+    },
+    "DimensionMeta": {
+      "type": "object",
+      "required": ["name", "label", "one_liner", "formula_string", "formula_latex", "signal_descriptions"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/DimensionName" },
+        "label": { "type": "string" },
+        "one_liner": {
+          "type": "string",
+          "description": "Tagline shown on methodology and card tooltip header."
+        },
+        "formula_string": {
+          "type": "string",
+          "description": "Plain-text formula with {placeholder} tokens substituted at hover time."
+        },
+        "formula_latex": {
+          "type": "string",
+          "description": "Optional LaTeX rendering for the methodology page."
+        },
+        "signal_descriptions": {
+          "type": "object",
+          "description": "Map from signal key (matches EngineerMetricResult.signals key) to human description.",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    }
+  }
+}
